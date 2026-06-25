@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SnoreTracker - Personal Sleep Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-card-light: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --epic: #a855f7;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+            background: linear-gradient(135deg, var(--primary), var(--epic));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        .card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .score-display {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .score-circle {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: conic-gradient(
+                var(--success) 0deg,
+                var(--warning) 120deg,
+                var(--danger) 240deg,
+                var(--epic) 360deg
+            );
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+        .score-circle::before {
+            content: '';
+            width: 150px;
+            height: 150px;
+            background: var(--bg-card);
+            border-radius: 50%;
+            position: absolute;
+        }
+        .score-value {
+            position: relative;
+            z-index: 1;
+            font-size: 48px;
+            font-weight: 700;
+        }
+        .score-label {
+            color: var(--text-secondary);
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .live-meter {
+            height: 60px;
+            background: var(--bg-card-light);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            padding: 8px;
+            gap: 2px;
+        }
+        .meter-bar {
+            flex: 1;
+            background: var(--primary);
+            border-radius: 2px;
+            min-height: 4px;
+            transition: height 0.1s ease;
+        }
+        .meter-bar.quiet { background: var(--success); }
+        .meter-bar.light { background: var(--warning); }
+        .meter-bar.loud { background: var(--danger); }
+        .meter-bar.epic { background: var(--epic); }
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .btn {
+            padding: 16px 32px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+        .btn-secondary {
+            background: var(--bg-card-light);
+            color: var(--text-primary);
+        }
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        .stat-item {
+            background: var(--bg-card-light);
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+        .stat-quiet .stat-value { color: var(--success); }
+        .stat-light .stat-value { color: var(--warning); }
+        .stat-loud .stat-value { color: var(--danger); }
+        .stat-epic .stat-value { color: var(--epic); }
+        .timeline {
+            margin-top: 20px;
+        }
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+        .timeline-chart {
+            height: 80px;
+            background: var(--bg-card-light);
+            border-radius: 12px;
+            display: flex;
+            align-items: flex-end;
+            padding: 8px;
+            gap: 1px;
+            overflow: hidden;
+        }
+        .timeline-bar {
+            flex: 1;
+            min-width: 2px;
+            max-width: 8px;
+            border-radius: 2px 2px 0 0;
+            transition: height 0.3s ease;
+        }
+        .recordings-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .recording-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: var(--bg-card-light);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .recording-item:hover {
+            background: #3d4a5c;
+        }
+        .recording-time {
+            font-size: 12px;
+            color: var(--text-secondary);
+            min-width: 60px;
+        }
+        .recording-level {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .recording-duration {
+            flex: 1;
+            font-size: 14px;
+        }
+        .play-btn {
+            background: var(--primary);
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: var(--bg-card-light);
+            border: none;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab.active {
+            background: var(--primary);
+            color: white;
+        }
+        .history-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            background: var(--bg-card-light);
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+        .history-date {
+            font-weight: 600;
+        }
+        .history-details {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        .history-score {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 16px;
+            font-size: 14px;
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+            animation: pulse 1.5s infinite;
+        }
+        .status-dot.recording {
+            background: var(--danger);
+        }
+        .status-dot.idle {
+            background: var(--text-secondary);
+            animation: none;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        .hidden {
+            display: none !important;
+        }
+        .factors-section {
+            margin-top: 20px;
+        }
+        .factor-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--bg-card-light);
+        }
+        .factor-item:last-child {
+            border-bottom: none;
+        }
+        .toggle {
+            width: 50px;
+            height: 28px;
+            background: var(--bg-card-light);
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .toggle.active {
+            background: var(--primary);
+        }
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.2s;
+        }
+        .toggle.active::after {
+            transform: translateX(22px);
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        audio {
+            width: 100%;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌙 SnoreTracker</h1>
+            <p>Personal Sleep & Snoring Monitor</p>
+        </header>
+        <div class="tabs">
+            <button class="tab active" data-tab="monitor">Monitor</button>
+            <button class="tab" data-tab="results">Results</button>
+            <button class="tab" data-tab="history">History</button>
+        </div>
+        <!-- Monitor Tab -->
+        <div id="monitor-tab" class="tab-content">
+            <div class="card score-display">
+                <div class="score-circle">
+                    <span class="score-value" id="live-score">0</span>
+                </div>
+                <p class="score-label">Snore Score</p>
+                
+                <div class="status-indicator">
+                    <div class="status-dot idle" id="status-dot"></div>
+                    <span id="status-text">Ready to monitor</span>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-primary" id="start-btn">Start Monitoring</button>
+                    <button class="btn btn-danger hidden" id="stop-btn">Stop</button>
+                </div>
+            </div>
+            <div class="card" id="live-monitor-card">
+                <h3 class="section-title">📊 Live Sound Level</h3>
+                <div class="live-meter" id="live-meter">
+                    <!-- Meter bars will be generated by JS -->
+                </div>
+                <div class="timeline-header" style="margin-top: 12px;">
+                    <span id="current-level">Quiet</span>
+                    <span id="current-db">0 dB</span>
+                </div>
+            </div>
+            <div class="card factors-section">
+                <h3 class="section-title">📝 Tonight's Factors</h3>
+                <div class="factor-item">
+                    <span>Alcohol consumed</span>
+                    <div class="toggle" data-factor="alcohol"></div>
+                </div>
+                <div class="factor-item">
+                    <span>Heavy meal before bed</span>
+                    <div class="toggle" data-factor="meal"></div>
+                </div>
+                <div class="factor-item">
+                    <span>Nasal congestion</span>
+                    <div class="toggle" data-factor="congestion"></div>
+                </div>
+                <div class="factor-item">
+                    <span>Tired/exhausted</span>
+                    <div class="toggle" data-factor="tired"></div>
+                </div>
+            </div>
+        </div>
+        <!-- Results Tab -->
+        <div id="results-tab" class="tab-content hidden">
+            <div class="card score-display">
+                <div class="score-circle">
+                    <span class="score-value" id="final-score">--</span>
+                </div>
+                <p class="score-label">Your Snore Score</p>
+            </div>
+            <div class="card">
+                <h3 class="section-title">📈 Session Summary</h3>
+                <div class="stats-grid">
+                    <div class="stat-item stat-quiet">
+                        <div class="stat-value" id="quiet-percent">--%</div>
+                        <div class="stat-label">Quiet</div>
+                    </div>
+                    <div class="stat-item stat-light">
+                        <div class="stat-value" id="light-percent">--%</div>
+                        <div class="stat-label">Light</div>
+                    </div>
+                    <div class="stat-item stat-loud">
+                        <div class="stat-value" id="loud-percent">--%</div>
+                        <div class="stat-label">Loud</div>
+                    </div>
+                    <div class="stat-item stat-epic">
+                        <div class="stat-value" id="epic-percent">--%</div>
+                        <div class="stat-label">Epic</div>
+                    </div>
+                </div>
+                <div class="timeline">
+                    <div class="timeline-header">
+                        <span id="session-start">--:--</span>
+                        <span id="session-end">--:--</span>
+                    </div>
+                    <div class="timeline-chart" id="timeline-chart">
+                        <!-- Timeline bars generated by JS -->
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h3 class="section-title">🎤 Recordings</h3>
+                <div class="recordings-list" id="recordings-list">
+                    <div class="empty-state">
+                        <p>No recordings from this session</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- History Tab -->
+        <div id="history-tab" class="tab-content hidden">
+            <div class="card">
+                <h3 class="section-title">📅 Past Sessions</h3>
+                <div id="history-list">
+                    <div class="empty-state">
+                        <p>No history yet. Start monitoring to track your progress!</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h3 class="section-title">📊 Trends</h3>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="avg-score">--</div>
+                        <div class="stat-label">Avg Score</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="best-score">--</div>
+                        <div class="stat-label">Best Night</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-sessions">0</div>
+                        <div class="stat-label">Sessions</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-hours">0h</div>
+                        <div class="stat-label">Tracked</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // ========================================
+        // SnoreTracker - Personal Snoring Monitor
+        // ========================================
+        class SnoreTracker {
+            constructor() {
+                // Audio context and analysis
+                this.audioContext = null;
+                this.analyser = null;
+                this.microphone = null;
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                
+                // State
+                this.isMonitoring = false;
+                this.sessionData = {
+                    startTime: null,
+                    endTime: null,
+                    samples: [],
+                    recordings: [],
+                    factors: {
+                        alcohol: false,
+                        meal: false,
+                        congestion: false,
+                        tired: false
+                    }
+                };
+                
+                // Thresholds (adjustable)
+                this.thresholds = {
+                    quiet: 30,
+                    light: 50,
+                    loud: 70,
+                    epic: 85
+                };
+                
+                // Recording state
+                this.isRecordingSnore = false;
+                this.snoreStartTime = null;
+                this.consecutiveLoudSamples = 0;
+                
+                // UI Elements
+                this.elements = {};
+                
+                // History storage
+                this.history = this.loadHistory();
+                
+                this.init();
+            }
+            init() {
+                this.cacheElements();
+                this.setupEventListeners();
+                this.generateMeterBars();
+                this.updateHistoryDisplay();
+            }
+            cacheElements() {
+                this.elements = {
+                    startBtn: document.getElementById('start-btn'),
+                    stopBtn: document.getElementById('stop-btn'),
+                    statusDot: document.getElementById('status-dot'),
+                    statusText: document.getElementById('status-text'),
+                    liveScore: document.getElementById('live-score'),
+                    liveMeter: document.getElementById('live-meter'),
+                    currentLevel: document.getElementById('current-level'),
+                    currentDb: document.getElementById('current-db'),
+                    finalScore: document.getElementById('final-score'),
+                    quietPercent: document.getElementById('quiet-percent'),
+                    lightPercent: document.getElementById('light-percent'),
+                    loudPercent: document.getElementById('loud-percent'),
+                    epicPercent: document.getElementById('epic-percent'),
+                    sessionStart: document.getElementById('session-start'),
+                    sessionEnd: document.getElementById('session-end'),
+                    timelineChart: document.getElementById('timeline-chart'),
+                    recordingsList: document.getElementById('recordings-list'),
+                    historyList: document.getElementById('history-list'),
+                    avgScore: document.getElementById('avg-score'),
+                    bestScore: document.getElementById('best-score'),
+                    totalSessions: document.getElementById('total-sessions'),
+                    totalHours: document.getElementById('total-hours'),
+                    tabs: document.querySelectorAll('.tab'),
+                    tabContents: document.querySelectorAll('.tab-content'),
+                    toggles: document.querySelectorAll('.toggle')
+                };
+            }
+            setupEventListeners() {
+                this.elements.startBtn.addEventListener('click', () => this.startMonitoring());
+                this.elements.stopBtn.addEventListener('click', () => this.stopMonitoring());
+                // Tab switching
+                this.elements.tabs.forEach(tab => {
+                    tab.addEventListener('click', () => this.switchTab(tab.dataset.tab));
+                });
+                // Factor toggles
+                this.elements.toggles.forEach(toggle => {
+                    toggle.addEventListener('click', () => {
+                        toggle.classList.toggle('active');
+                        const factor = toggle.dataset.factor;
+                        this.sessionData.factors[factor] = toggle.classList.contains('active');
+                    });
+                });
+            }
+            generateMeterBars() {
+                const meter = this.elements.liveMeter;
+                meter.innerHTML = '';
+                for (let i = 0; i < 32; i++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'meter-bar';
+                    meter.appendChild(bar);
+                }
+            }
+            async startMonitoring() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: false,
+                            noiseSuppression: false,
+                            autoGainControl: false
+                        } 
+                    });
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    this.analyser = this.audioContext.createAnalyser();
+                    this.analyser.fftSize = 256;
+                    this.analyser.smoothingTimeConstant = 0.8;
+                    this.microphone = this.audioContext.createMediaStreamSource(stream);
+                    this.microphone.connect(this.analyser);
+                    // Setup MediaRecorder for capturing snore clips
+                    this.mediaRecorder = new MediaRecorder(stream);
+                    this.mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) {
+                            this.audioChunks.push(e.data);
+                        }
+                    };
+                    this.mediaRecorder.onstop = () => this.saveSnoreRecording();
+                    this.stream = stream;
+                    this.isMonitoring = true;
+                    this.sessionData = {
+                        startTime: new Date(),
+                        endTime: null,
+                        samples: [],
+                        recordings: [],
+                        factors: { ...this.sessionData.factors }
+                    };
+                    this.updateUI('monitoring');
+                    this.analyze();
+                } catch (err) {
+                    console.error('Error accessing microphone:', err);
+                    alert('Could not access microphone. Please grant permission and try again.');
+                }
+            }
+            stopMonitoring() {
+                this.isMonitoring = false;
+                this.sessionData.endTime = new Date();
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                }
+                if (this.audioContext) {
+                    this.audioContext.close();
+                }
+                // Stop any ongoing recording
+                if (this.isRecordingSnore && this.mediaRecorder.state === 'recording') {
+                    this.mediaRecorder.stop();
+                }
+                this.updateUI('stopped');
+                this.calculateResults();
+                this.saveSession();
+                this.switchTab('results');
+            }
+            analyze() {
+                if (!this.isMonitoring) return;
+                const bufferLength = this.analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                this.analyser.getByteFrequencyData(dataArray);
+                // Calculate RMS (Root Mean Square) for volume level
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    sum += dataArray[i] * dataArray[i];
+                }
+                const rms = Math.sqrt(sum / bufferLength);
+                
+                // Normalize to 0-100 scale
+                const normalizedLevel = Math.min(100, (rms / 128) * 100);
+                
+                // Approximate dB level
+                const db = Math.round(20 * Math.log10(rms / 255 + 0.001) + 90);
+                // Store sample
+                this.sessionData.samples.push({
+                    time: new Date(),
+                    level: normalizedLevel,
+                    db: db
+                });
+                // Update live display
+                this.updateMeter(dataArray);
+                this.updateLevelDisplay(normalizedLevel, db);
+                this.updateLiveScore();
+                // Check for snoring and potentially record
+                this.detectSnoring(normalizedLevel);
+                requestAnimationFrame(() => this.analyze());
+            }
+            updateMeter(dataArray) {
+                const bars = this.elements.liveMeter.children;
+                const step = Math.floor(dataArray.length / bars.length);
+                for (let i = 0; i < bars.length; i++) {
+                    const value = dataArray[i * step];
+                    const height = (value / 255) * 100;
+                    bars[i].style.height = `${Math.max(4, height)}%`;
+                    // Color based on level
+                    if (height < 25) bars[i].className = 'meter-bar quiet';
+                    else if (height < 50) bars[i].className = 'meter-bar light';
+                    else if (height < 75) bars[i].className = 'meter-bar loud';
+                    else bars[i].className = 'meter-bar epic';
+                }
+            }
+            updateLevelDisplay(level, db) {
+                let levelText = 'Quiet';
+                if (level >= this.thresholds.epic) levelText = 'Epic!';
+                else if (level >= this.thresholds.loud) levelText = 'Loud';
+                else if (level >= this.thresholds.light) levelText = 'Light';
+                this.elements.currentLevel.textContent = levelText;
+                this.elements.currentDb.textContent = `${Math.max(0, db)} dB`;
+            }
+            updateLiveScore() {
+                const samples = this.sessionData.samples;
+                if (samples.length === 0) return;
+                // Calculate snore score based on intensity and duration
+                let score = 0;
+                const recentSamples = samples.slice(-60); // Last minute
+                recentSamples.forEach(sample => {
+                    if (sample.level >= this.thresholds.epic) score += 4;
+                    else if (sample.level >= this.thresholds.loud) score += 2;
+                    else if (sample.level >= this.thresholds.light) score += 1;
+                });
+                // Normalize to 0-100 scale
+                const normalizedScore = Math.min(100, Math.round((score / recentSamples.length) * 25));
+                this.elements.liveScore.textContent = normalizedScore;
+            }
+            detectSnoring(level) {
+                // Detect sustained loud sounds as snoring
+                if (level >= this.thresholds.light) {
+                    this.consecutiveLoudSamples++;
+                    
+                    // Start recording if sustained snoring detected
+                    if (this.consecutiveLoudSamples >= 10 && !this.isRecordingSnore) {
+                        this.startSnoreRecording();
+                    }
+                } else {
+                    if (this.consecutiveLoudSamples >= 10 && this.isRecordingSnore) {
+                        // Stop recording after snoring ends
+                        this.stopSnoreRecording();
+                    }
+                    this.consecutiveLoudSamples = 0;
+                }
+            }
+            startSnoreRecording() {
+                if (this.mediaRecorder && this.mediaRecorder.state !== 'recording') {
+                    this.audioChunks = [];
+                    this.snoreStartTime = new Date();
+                    this.mediaRecorder.start();
+                    this.isRecordingSnore = true;
+                }
+            }
+            stopSnoreRecording() {
+                if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
+                    this.mediaRecorder.stop();
+                    this.isRecordingSnore = false;
+                }
+            }
+            saveSnoreRecording() {
+                if (this.audioChunks.length === 0) return;
+                const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                const url = URL.createObjectURL(blob);
+                const duration = (new Date() - this.snoreStartTime) / 1000;
+                // Only save if recording is meaningful (> 2 seconds)
+                if (duration > 2) {
+                    const avgLevel = this.getAverageLevelDuring(this.snoreStartTime, new Date());
+                    
+                    this.sessionData.recordings.push({
+                        time: this.snoreStartTime,
+                        duration: duration,
+                        url: url,
+                        level: avgLevel
+                    });
+                }
+                this.audioChunks = [];
+            }
+            getAverageLevelDuring(start, end) {
+                const relevantSamples = this.sessionData.samples.filter(
+                    s => s.time >= start && s.time <= end
+                );
+                if (relevantSamples.length === 0) return 0;
+                return relevantSamples.reduce((a, b) => a + b.level, 0) / relevantSamples.length;
+            }
+            updateUI(state) {
+                if (state === 'monitoring') {
+                    this.elements.startBtn.classList.add('hidden');
+                    this.elements.stopBtn.classList.remove('hidden');
+                    this.elements.statusDot.classList.remove('idle');
+                    this.elements.statusDot.classList.add('recording');
+                    this.elements.statusText.textContent = 'Monitoring...';
+                } else {
+                    this.elements.startBtn.classList.remove('hidden');
+                    this.elements.stopBtn.classList.add('hidden');
+                    this.elements.statusDot.classList.add('idle');
+                    this.elements.statusDot.classList.remove('recording');
+                    this.elements.statusText.textContent = 'Ready to monitor';
+                }
+            }
+            calculateResults() {
+                const samples = this.sessionData.samples;
+                if (samples.length === 0) return;
+                // Calculate percentages for each level
+                let quiet = 0, light = 0, loud = 0, epic = 0;
+                samples.forEach(sample => {
+                    if (sample.level >= this.thresholds.epic) epic++;
+                    else if (sample.level >= this.thresholds.loud) loud++;
+                    else if (sample.level >= this.thresholds.light) light++;
+                    else quiet++;
+                });
+                const total = samples.length;
+                const quietPct = Math.round((quiet / total) * 100);
+                const lightPct = Math.round((light / total) * 100);
+                const loudPct = Math.round((loud / total) * 100);
+                const epicPct = Math.round((epic / total) * 100);
+                // Calculate final snore score
+                // Weighted formula: epic counts most, quiet doesn't count
+                const score = Math.round(
+                    (lightPct * 1 + loudPct * 2 + epicPct * 4) / 3
+                );
+                // Update results display
+                this.elements.finalScore.textContent = score;
+                this.elements.quietPercent.textContent = `${quietPct}%`;
+                this.elements.lightPercent.textContent = `${lightPct}%`;
+                this.elements.loudPercent.textContent = `${loudPct}%`;
+                this.elements.epicPercent.textContent = `${epicPct}%`;
+                // Update time labels
+                this.elements.sessionStart.textContent = this.formatTime(this.sessionData.startTime);
+                this.elements.sessionEnd.textContent = this.formatTime(this.sessionData.endTime);
+                // Generate timeline
+                this.generateTimeline();
+                // Display recordings
+                this.displayRecordings();
+                // Store score for saving
+                this.sessionData.score = score;
+                this.sessionData.percentages = { quiet: quietPct, light: lightPct, loud: loudPct, epic: epicPct };
+            }
+            generateTimeline() {
+                const chart = this.elements.timelineChart;
+                chart.innerHTML = '';
+                const samples = this.sessionData.samples;
+                if (samples.length === 0) return;
+                // Downsample to fit timeline
+                const maxBars = 100;
+                const step = Math.max(1, Math.floor(samples.length / maxBars));
+                for (let i = 0; i < samples.length; i += step) {
+                    const sample = samples[i];
+                    const bar = document.createElement('div');
+                    bar.className = 'timeline-bar';
+                    
+                    const height = Math.max(4, sample.level);
+                    bar.style.height = `${height}%`;
+                    if (sample.level >= this.thresholds.epic) bar.style.background = 'var(--epic)';
+                    else if (sample.level >= this.thresholds.loud) bar.style.background = 'var(--danger)';
+                    else if (sample.level >= this.thresholds.light) bar.style.background = 'var(--warning)';
+                    else bar.style.background = 'var(--success)';
+                    chart.appendChild(bar);
+                }
+            }
+            displayRecordings() {
+                const list = this.elements.recordingsList;
+                const recordings = this.sessionData.recordings;
+                if (recordings.length === 0) {
+                    list.innerHTML = '<div class="empty-state"><p>No snoring detected this session 🎉</p></div>';
+                    return;
+                }
+                list.innerHTML = '';
+                recordings.forEach((rec, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'recording-item';
+                    let levelColor = 'var(--success)';
+                    if (rec.level >= this.thresholds.epic) levelColor = 'var(--epic)';
+                    else if (rec.level >= this.thresholds.loud) levelColor = 'var(--danger)';
+                    else if (rec.level >= this.thresholds.light) levelColor = 'var(--warning)';
+                    item.innerHTML = `
+                        <span class="recording-time">${this.formatTime(rec.time)}</span>
+                        <div class="recording-level" style="background: ${levelColor}"></div>
+                        <span class="recording-duration">${Math.round(rec.duration)}s</span>
+                        <button class="play-btn" onclick="tracker.playRecording(${index})">▶</button>
+                    `;
+                    list.appendChild(item);
+                });
+                // Add audio player
+                const player = document.createElement('audio');
+                player.id = 'audio-player';
+                player.controls = true;
+                player.className = 'hidden';
+                list.appendChild(player);
+            }
+            playRecording(index) {
+                const recording = this.sessionData.recordings[index];
+                const player = document.getElementById('audio-player');
+                player.src = recording.url;
+                player.classList.remove('hidden');
+                player.play();
+            }
+            saveSession() {
+                if (this.sessionData.samples.length === 0) return;
+                const session = {
+                    date: this.sessionData.startTime.toISOString(),
+                    duration: (this.sessionData.endTime - this.sessionData.startTime) / 1000 / 60, // minutes
+                    score: this.sessionData.score || 0,
+                    percentages: this.sessionData.percentages || {},
+                    factors: this.sessionData.factors
+                };
+                this.history.unshift(session);
+                
+                // Keep only last 30 sessions
+                if (this.history.length > 30) {
+                    this.history = this.history.slice(0, 30);
+                }
+                localStorage.setItem('snoretracker_history', JSON.stringify(this.history));
+                this.updateHistoryDisplay();
+            }
+            loadHistory() {
+                const stored = localStorage.getItem('snoretracker_history');
+                return stored ? JSON.parse(stored) : [];
+            }
+            updateHistoryDisplay() {
+                const list = this.elements.historyList;
+                if (this.history.length === 0) {
+                    list.innerHTML = '<div class="empty-state"><p>No history yet. Start monitoring to track your progress!</p></div>';
+                    return;
+                }
+                list.innerHTML = '';
+                this.history.slice(0, 10).forEach(session => {
+                    const date = new Date(session.date);
+                    const item = document.createElement('div');
+                    item.className = 'history-item';
+                    const factors = Object.entries(session.factors || {})
+                        .filter(([k, v]) => v)
+                        .map(([k]) => k)
+                        .join(', ');
+                    item.innerHTML = `
+                        <div>
+                            <div class="history-date">${this.formatDate(date)}</div>
+                            <div class="history-details">
+                                ${Math.round(session.duration)} min
+                                ${factors ? '• ' + factors : ''}
+                            </div>
+                        </div>
+                        <div class="history-score" style="color: ${this.getScoreColor(session.score)}">${session.score}</div>
+                    `;
+                    list.appendChild(item);
+                });
+                // Update trends
+                this.updateTrends();
+            }
+            updateTrends() {
+                if (this.history.length === 0) return;
+                const scores = this.history.map(s => s.score);
+                const avgScore = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+                const bestScore = Math.min(...scores);
+                const totalMinutes = this.history.reduce((a, b) => a + (b.duration || 0), 0);
+                const totalHours = (totalMinutes / 60).toFixed(1);
+                this.elements.avgScore.textContent = avgScore;
+                this.elements.bestScore.textContent = bestScore;
+                this.elements.totalSessions.textContent = this.history.length;
+                this.elements.totalHours.textContent = `${totalHours}h`;
+            }
+            getScoreColor(score) {
+                if (score < 25) return 'var(--success)';
+                if (score < 50) return 'var(--warning)';
+                if (score < 75) return 'var(--danger)';
+                return 'var(--epic)';
+            }
+            switchTab(tabName) {
+                this.elements.tabs.forEach(tab => {
+                    tab.classList.toggle('active', tab.dataset.tab === tabName);
+                });
+                this.elements.tabContents.forEach(content => {
+                    content.classList.toggle('hidden', content.id !== `${tabName}-tab`);
+                });
+            }
+            formatTime(date) {
+                return date.toLocaleTimeString('en-US', { 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    hour12: true 
+                });
+            }
+            formatDate(date) {
+                const today = new Date();
+                const yesterday = new Date(today);
+                yesterday.setDate(yesterday.getDate() - 1);
+                if (date.toDateString() === today.toDateString()) {
+                    return 'Today';
+                } else if (date.toDateString() === yesterday.toDateString()) {
+                    return 'Yesterday';
+                } else {
+                    return date.toLocaleDateString('en-US', { 
+                        weekday: 'short',
+                        month: 'short', 
+                        day: 'numeric' 
+                    });
+                }
+            }
+        }
+        // Initialize the app
+        const tracker = new SnoreTracker();
+    </script>
+</body>
+</html>
